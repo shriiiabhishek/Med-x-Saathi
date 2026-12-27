@@ -1,0 +1,6 @@
+{
+  "name": "MedSaathi",
+  "description": "India's smart healthcare, doctor consultation, and online medicine platform with Hindi and English voice health guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
