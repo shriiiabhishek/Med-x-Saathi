@@ -398,6 +398,16 @@ export interface AdminOverview {
   completedOrders: number;
   totalOrders: number;
   demoOrderValue: number;
+  totalUsers: number;
+  totalAppointments: number;
+  totalPrescriptions: number;
+  totalLabReports: number;
+  totalFamilyMembers: number;
+  totalAddresses: number;
+  totalReminders: number;
+  totalInvoices: number;
+  totalNotifications: number;
+  totalSupportTickets: number;
   monthlyStats: { month: string; registrations: number; orders: number; consultations: number }[];
   rxBreakdown: { label: string; count: number }[];
 }

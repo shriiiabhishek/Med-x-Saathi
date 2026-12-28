@@ -24,7 +24,14 @@ import type {
 const CART_STORAGE_KEY = 'medsaathi_cart_v1';
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>('home');
+  const [route, setRoute] = useState<AppRoute>(() => {
+    const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    const validRoutes: AppRoute[] = [
+      'home', 'assistant', 'dashboard', 'health-guide', 'doctors', 'medicines',
+      'patient', 'doctor-portal', 'pharmacy-portal', 'admin',
+    ];
+    return validRoutes.includes(path as AppRoute) ? (path as AppRoute) : 'home';
+  });
   const [user, setUser] = useState<SafeUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -79,8 +86,22 @@ export default function App() {
     void loadPublicData();
   }, []);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const validRoutes: AppRoute[] = [
+        'home', 'assistant', 'dashboard', 'health-guide', 'doctors', 'medicines',
+        'patient', 'doctor-portal', 'pharmacy-portal', 'admin',
+      ];
+      setRoute(validRoutes.includes(path as AppRoute) ? (path as AppRoute) : 'home');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const navigate = (next: AppRoute) => {
     setRoute(next);
+    window.history.pushState({}, '', next === 'home' ? '/' : `/${next}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

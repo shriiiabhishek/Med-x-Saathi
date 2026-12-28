@@ -1,12 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../lib/api.ts';
 import { formatDateShort, formatINR, formatStatusLabel } from '../lib/assets.ts';
 import type {
   AdminOverview,
+  AppNotification,
+  Appointment,
   AuditLogEntry,
+  DeliveryAddress,
   DoctorListing,
+  FamilyMember,
+  InvoiceRecord,
+  LabReportRecord,
+  MedicineProduct,
+  MedicineOrder,
+  MedicineReminder,
   PharmacyListing,
+  PrescriptionRecord,
   SafeUser,
   SupportTicket,
 } from '../types.ts';
@@ -26,10 +36,24 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
   const [claimPass, setClaimPass] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [tab, setTab] = useState<'overview' | 'doctors' | 'pharmacies' | 'complaints' | 'audit'>('overview');
+  const [tab, setTab] = useState<
+    'overview' | 'users' | 'doctors' | 'pharmacies' | 'medicines' |
+    'appointments' | 'prescriptions' | 'orders' | 'records' | 'complaints' | 'audit'
+  >('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [users, setUsers] = useState<SafeUser[]>([]);
   const [doctors, setDoctors] = useState<DoctorListing[]>([]);
   const [pharmacies, setPharmacies] = useState<PharmacyListing[]>([]);
+  const [medicines, setMedicines] = useState<MedicineProduct[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
+  const [labReports, setLabReports] = useState<LabReportRecord[]>([]);
+  const [orders, setOrders] = useState<MedicineOrder[]>([]);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([]);
+  const [reminders, setReminders] = useState<MedicineReminder[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [complaints, setComplaints] = useState<SupportTicket[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
@@ -43,14 +67,36 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
   const loadOverview = async () => {
     const res = await apiRequest<{
       overview: AdminOverview;
+      users: SafeUser[];
       doctors: DoctorListing[];
       pharmacies: PharmacyListing[];
+      medicines: MedicineProduct[];
+      appointments: Appointment[];
+      prescriptions: PrescriptionRecord[];
+      labReports: LabReportRecord[];
+      orders: MedicineOrder[];
+      familyMembers: FamilyMember[];
+      addresses: DeliveryAddress[];
+      reminders: MedicineReminder[];
+      invoices: InvoiceRecord[];
+      notifications: AppNotification[];
       complaints: SupportTicket[];
       auditLogs: AuditLogEntry[];
     }>('/api/admin/overview');
     setOverview(res.overview);
+    setUsers(res.users);
     setDoctors(res.doctors);
     setPharmacies(res.pharmacies);
+    setMedicines(res.medicines);
+    setAppointments(res.appointments);
+    setPrescriptions(res.prescriptions);
+    setLabReports(res.labReports);
+    setOrders(res.orders);
+    setFamilyMembers(res.familyMembers);
+    setAddresses(res.addresses);
+    setReminders(res.reminders);
+    setInvoices(res.invoices);
+    setNotifications(res.notifications);
     setComplaints(res.complaints);
     setAuditLogs(res.auditLogs);
   };
@@ -94,6 +140,14 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
     setPharmacies((prev) => prev.map((p) => (p.id === id ? res.pharmacy : p)));
     onDirectoryChanged();
     void loadOverview();
+  };
+
+  const handleComplaintStatus = async (id: string, status: 'open' | 'reviewed' | 'resolved') => {
+    const res = await apiRequest<{ ticket: SupportTicket }>(`/api/admin/complaints/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    setComplaints((prev) => prev.map((ticket) => (ticket.id === id ? res.ticket : ticket)));
   };
 
   if (checking) {
@@ -171,17 +225,29 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
             Signed in as {user.fullName} ({user.email})
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer self-start sm:self-auto"
-        >
-          <LogOut className="w-4 h-4" /> Sign Out
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" /> Sign Out
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
-        {(['overview', 'doctors', 'pharmacies', 'complaints', 'audit'] as const).map((t) => (
+        {([
+          'overview', 'users', 'doctors', 'pharmacies', 'medicines', 'appointments',
+          'prescriptions', 'orders', 'records', 'complaints', 'audit',
+        ] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -199,11 +265,21 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {[
+              { label: 'All Accounts', val: overview.totalUsers },
               { label: 'Registered Patients', val: overview.totalPatients },
               { label: 'Verified Doctors', val: `${overview.verifiedDoctors} / ${overview.totalDoctors}` },
               { label: 'Verified Pharmacies', val: `${overview.verifiedPharmacies} / ${overview.totalPharmacies}` },
               { label: 'Catalogue Medicines', val: overview.totalMedicines },
+              { label: 'Appointments', val: overview.totalAppointments },
               { label: 'Pending Prescriptions', val: overview.pendingPrescriptions },
+              { label: 'All Prescriptions', val: overview.totalPrescriptions },
+              { label: 'Lab Reports', val: overview.totalLabReports },
+              { label: 'Family Profiles', val: overview.totalFamilyMembers },
+              { label: 'Addresses', val: overview.totalAddresses },
+              { label: 'Reminders', val: overview.totalReminders },
+              { label: 'Invoices', val: overview.totalInvoices },
+              { label: 'Notifications', val: overview.totalNotifications },
+              { label: 'Support Tickets', val: overview.totalSupportTickets },
               { label: 'Completed Orders', val: overview.completedOrders },
               { label: 'Total Orders (Demo)', val: overview.totalOrders },
               { label: 'Demo Order Value', val: formatINR(overview.demoOrderValue) },
@@ -277,8 +353,38 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
         </div>
       )}
 
+      {tab === 'users' && (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th className="text-left p-3">Name</th><th className="text-left p-3">Role</th>
+                <th className="text-left p-3">Email / Mobile</th><th className="text-left p-3">Location</th>
+                <th className="text-left p-3">Verification</th><th className="text-left p-3">Joined</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {users.length === 0 && (
+                <tr><td colSpan={6} className="p-6 text-center text-slate-500">No user accounts recorded.</td></tr>
+              )}
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td className="p-3 font-semibold text-slate-900">{u.fullName}</td>
+                  <td className="p-3 capitalize">{u.role}</td>
+                  <td className="p-3">{u.email}<br /><span className="text-slate-500">{u.mobile}</span></td>
+                  <td className="p-3">{[u.city, u.state].filter(Boolean).join(', ') || '-'}</td>
+                  <td className="p-3">{formatStatusLabel(u.verificationStatus)}</td>
+                  <td className="p-3 text-slate-500">{formatDateShort(u.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {tab === 'doctors' && (
         <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+          {doctors.length === 0 && <p className="p-6 text-sm text-slate-500">No doctors recorded.</p>}
           {doctors.map((d) => (
             <div key={d.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -310,6 +416,7 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
 
       {tab === 'pharmacies' && (
         <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+          {pharmacies.length === 0 && <p className="p-6 text-sm text-slate-500">No pharmacies recorded.</p>}
           {pharmacies.map((p) => (
             <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -339,6 +446,119 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
         </div>
       )}
 
+      {tab === 'medicines' && (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr><th className="text-left p-3">Medicine</th><th className="text-left p-3">Category</th><th className="text-left p-3">Stock</th><th className="text-left p-3">Price</th><th className="text-left p-3">Pharmacy</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {medicines.length === 0 && (
+                <tr><td colSpan={5} className="p-6 text-center text-slate-500">No medicines recorded.</td></tr>
+              )}
+              {medicines.map((m) => (
+                <tr key={m.id}>
+                  <td className="p-3 font-semibold text-slate-900">{m.name}<br /><span className="text-slate-500">{m.genericName}</span></td>
+                  <td className="p-3">{m.category}</td>
+                  <td className="p-3">{m.stockQty} · {m.inStock ? 'In stock' : 'Out of stock'}</td>
+                  <td className="p-3 font-mono">{formatINR(m.sellingPrice)}</td>
+                  <td className="p-3">{m.pharmacyName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'appointments' && (
+        <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+          {appointments.length === 0 ? <p className="p-6 text-sm text-slate-500">No appointments recorded.</p> : appointments.map((a) => (
+            <div key={a.id} className="p-4 grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+              <div><p className="font-semibold text-slate-900">{a.patientName}</p><p className="text-slate-500">{a.forMemberName ? `For ${a.forMemberName}` : 'Self'}</p></div>
+              <div><p className="font-medium">{a.doctorName}</p><p className="text-slate-500">{a.specialization}</p></div>
+              <div><p>{a.date} · {a.slot}</p><p className="text-slate-500">{a.mode} · {formatINR(a.fee)}</p></div>
+              <div><p>{formatStatusLabel(a.status)}</p><p className="text-slate-500">{formatStatusLabel(a.paymentStatus || 'pending')}</p></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'prescriptions' && (
+        <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
+          {prescriptions.length === 0 ? <p className="p-6 text-sm text-slate-500">No prescriptions recorded.</p> : prescriptions.map((r) => (
+            <div key={r.id} className="p-4 grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+              <div><p className="font-semibold text-slate-900">{r.patientName}</p><p className="text-slate-500">{r.type === 'doctor_issued' ? 'Doctor issued' : 'Patient upload'}</p></div>
+              <div><p>{r.doctorName}</p><p className="text-slate-500">{r.diagnosisSummary || 'No diagnosis summary'}</p></div>
+              <div><p>{r.medicines.length} medicines</p><p className="text-slate-500">{r.fileName || 'Digital prescription'}</p></div>
+              <div><p>{formatStatusLabel(r.verificationStatus)}</p><p className="text-slate-500">{formatDateShort(r.createdAt)}</p></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'orders' && (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr><th className="text-left p-3">Order</th><th className="text-left p-3">Customer</th><th className="text-left p-3">Items</th><th className="text-left p-3">Amount</th><th className="text-left p-3">Payment</th><th className="text-left p-3">Status</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {orders.length === 0 && (
+                <tr><td colSpan={6} className="p-6 text-center text-slate-500">No orders recorded.</td></tr>
+              )}
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <td className="p-3 font-mono">{o.id.slice(0, 12)}<br /><span className="text-slate-500">{formatDateShort(o.createdAt)}</span></td>
+                  <td className="p-3">{o.customerName}</td>
+                  <td className="p-3">{o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</td>
+                  <td className="p-3 font-mono">{formatINR(o.totalAmount)}</td>
+                  <td className="p-3">{formatStatusLabel(o.paymentStatus)}<br /><span className="text-slate-500">{o.paymentMode}</span></td>
+                  <td className="p-3">{formatStatusLabel(o.orderStatus)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'records' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold text-sm mb-3">Lab Reports</h2>
+            {labReports.length === 0 ? <p className="text-xs text-slate-500">No lab reports.</p> : labReports.map((r) => (
+              <div key={r.id} className="border-t border-slate-100 py-3 text-xs"><p className="font-semibold">{r.title}</p><p className="text-slate-500">{r.labName} · {r.reportDate} · {r.category}</p></div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold text-sm mb-3">Family Members</h2>
+            {familyMembers.length === 0 ? <p className="text-xs text-slate-500">No family profiles.</p> : familyMembers.map((m) => (
+              <div key={m.id} className="border-t border-slate-100 py-3 text-xs"><p className="font-semibold">{m.fullName} · {m.relationship}</p><p className="text-slate-500">Age {m.age} · {m.gender}</p></div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold text-sm mb-3">Delivery Addresses</h2>
+            {addresses.length === 0 ? <p className="text-xs text-slate-500">No addresses.</p> : addresses.map((a) => (
+              <div key={a.id} className="border-t border-slate-100 py-3 text-xs"><p className="font-semibold">{a.label}: {a.recipientName}</p><p className="text-slate-500">{a.line1}, {a.city}, {a.state} - {a.pinCode}</p></div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold text-sm mb-3">Reminders & Invoices</h2>
+            {reminders.length === 0 && invoices.length === 0 ? <p className="text-xs text-slate-500">No reminders or invoices.</p> : null}
+            {reminders.map((r) => <div key={r.id} className="border-t border-slate-100 py-2 text-xs"><p className="font-semibold">{r.medicineName}</p><p className="text-slate-500">{r.prescribedSchedule} · {r.active ? 'Active' : 'Inactive'}</p></div>)}
+            {invoices.map((i) => <div key={i.id} className="border-t border-slate-100 py-2 text-xs"><p className="font-semibold">{i.invoiceNumber}</p><p className="text-slate-500">{i.customerName} · {formatINR(i.totalAmount)} · {formatStatusLabel(i.paymentStatus)}</p></div>)}
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold text-sm mb-3">Notifications</h2>
+            {notifications.length === 0 ? <p className="text-xs text-slate-500">No notifications.</p> : notifications.map((n) => (
+              <div key={n.id} className="border-t border-slate-100 py-3 text-xs">
+                <p className="font-semibold">{n.title}</p>
+                <p className="text-slate-500">{n.recipientRole} · {n.read ? 'Read' : 'Unread'} · {formatDateShort(n.createdAt)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {tab === 'complaints' && (
         <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200">
           {complaints.length === 0 ? (
@@ -349,6 +569,22 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
                 <p className="font-semibold text-sm text-slate-900">{c.id} · {c.category} — {c.name}</p>
                 <p className="text-xs text-slate-600">{c.message}</p>
                 <p className="text-xs text-slate-500">{c.contact} · {formatDateShort(c.createdAt)} · {formatStatusLabel(c.status)}</p>
+                <div className="flex gap-2 pt-2">
+                  {(['open', 'reviewed', 'resolved'] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => void handleComplaintStatus(c.id, status)}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                        c.status === status
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {formatStatusLabel(status)}
+                    </button>
+                  ))}
+                </div>
               </div>
             ))
           )}
@@ -367,6 +603,9 @@ export function AdminDashboard({ user, onAdminAuth, onLogout, onDirectoryChanged
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
+              {auditLogs.length === 0 && (
+                <tr><td colSpan={4} className="p-6 text-center text-slate-500">No audit events recorded.</td></tr>
+              )}
               {auditLogs.map((log) => (
                 <tr key={log.id}>
                   <td className="p-3 font-mono tabular-nums text-slate-500 whitespace-nowrap">{formatDateShort(log.timestamp)}</td>

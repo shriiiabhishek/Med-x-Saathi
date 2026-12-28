@@ -1894,13 +1894,24 @@ app.get('/api/admin/overview', requireAuth, requireRole('admin'), (_req, res) =>
   const completedOrders = db.orders.filter((o) => o.orderStatus === 'delivered').length;
   const demoOrderValue = db.orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
-  const monthNames = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthlyStats = monthNames.map((month, idx) => ({
-    month,
-    registrations: idx === monthNames.length - 1 ? patients.length : 0,
-    orders: idx === monthNames.length - 1 ? db.orders.length : 0,
-    consultations: idx === monthNames.length - 1 ? db.appointments.length : 0,
-  }));
+  const monthlyStats = Array.from({ length: 6 }, (_unused, offset) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - offset));
+    const year = date.getFullYear();
+    const monthIndex = date.getMonth();
+    const month = date.toLocaleString('en-IN', { month: 'short' });
+    const inMonth = (createdAt: string) => {
+      const itemDate = new Date(createdAt);
+      return itemDate.getFullYear() === year && itemDate.getMonth() === monthIndex;
+    };
+    return {
+      month,
+      registrations: patients.filter((user) => inMonth(user.createdAt)).length,
+      orders: db.orders.filter((order) => inMonth(order.createdAt)).length,
+      consultations: db.appointments.filter((appointment) => inMonth(appointment.createdAt)).length,
+    };
+  });
 
   res.json({
     overview: {
@@ -1916,6 +1927,16 @@ app.get('/api/admin/overview', requireAuth, requireRole('admin'), (_req, res) =>
       completedOrders,
       totalOrders: db.orders.length,
       demoOrderValue,
+      totalAppointments: db.appointments.length,
+      totalPrescriptions: db.prescriptions.length,
+      totalLabReports: db.labReports.length,
+      totalFamilyMembers: db.familyMembers.length,
+      totalAddresses: db.addresses.length,
+      totalReminders: db.reminders.length,
+      totalInvoices: db.invoices.length,
+      totalNotifications: db.notifications.length,
+      totalSupportTickets: db.supportTickets.length,
+      totalUsers: db.users.length,
       monthlyStats,
       rxBreakdown: [
         { label: 'Pending Review', count: pendingRx },
@@ -1926,6 +1947,16 @@ app.get('/api/admin/overview', requireAuth, requireRole('admin'), (_req, res) =>
     users: db.users.map(toSafeUser),
     doctors: db.doctors,
     pharmacies: db.pharmacies,
+    medicines: db.medicines,
+    appointments: db.appointments,
+    prescriptions: db.prescriptions,
+    labReports: db.labReports,
+    orders: db.orders,
+    familyMembers: db.familyMembers,
+    addresses: db.addresses,
+    reminders: db.reminders,
+    invoices: db.invoices,
+    notifications: db.notifications,
     complaints: db.supportTickets,
     auditLogs: db.auditLogs.slice(0, 60),
   });

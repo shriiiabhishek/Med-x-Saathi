@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+.medsaathi-data.json
+.medsaathi-data.json.tmp
